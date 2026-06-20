@@ -1,0 +1,311 @@
+ferry-demand-forecasting/
+│
+├── data/
+│   └── ferry_ticket_data.csv
+│
+├── models/
+│   └── random_forest_model.pkl
+│
+├── notebooks/
+│   └── EDA.ipynb
+│
+├── app.py
+├── train_model.py
+├── requirements.txt
+├── README.md
+└── utils.py
+train_model.py
+Load Libraries
+import pandas as pd
+import numpy as np
+import pickle
+
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+Load Dataset
+df = pd.read_csv("data/ferry_ticket_data.csv")
+
+df["Timestamp"] = pd.to_datetime(df["Timestamp"])
+
+df = df.sort_values("Timestamp")
+Feature Engineering
+for lag in [1,2,4,8]:
+    df[f'lag_{lag}'] = df['Sales Count'].shift(lag)
+
+df["rolling_mean"] = (
+    df["Sales Count"]
+    .rolling(4)
+    .mean()
+)
+
+df["rolling_std"] = (
+    df["Sales Count"]
+    .rolling(4)
+    .std()
+)
+
+df["hour"] = df["Timestamp"].dt.hour
+
+df["dayofweek"] = (
+    df["Timestamp"]
+    .dt.dayofweek
+)
+
+df["month"] = (
+    df["Timestamp"]
+    .dt.month
+)
+
+df["weekend"] = (
+    df["dayofweek"] >= 5
+).astype(int)
+Target Variable
+
+15-minute forecast
+
+df["target"] = (
+    df["Sales Count"]
+    .shift(-1)
+)
+
+df.dropna(inplace=True)
+Features
+features = [
+
+"lag_1",
+"lag_2",
+"lag_4",
+"lag_8",
+
+"rolling_mean",
+"rolling_std",
+
+"hour",
+"dayofweek",
+"month",
+"weekend"
+
+]
+Train Test Split
+split = int(len(df)*0.8)
+
+train = df[:split]
+
+test = df[split:]
+
+X_train = train[features]
+y_train = train["target"]
+
+X_test = test[features]
+y_test = test["target"]
+Train Model
+model = RandomForestRegressor(
+    n_estimators=300,
+    random_state=42
+)
+
+model.fit(
+    X_train,
+    y_train
+)
+Prediction
+predictions = model.predict(X_test)
+Evaluation
+mae = mean_absolute_error(
+    y_test,
+    predictions
+)
+
+print("MAE:", mae)
+Save Model
+pickle.dump(
+    model,
+    open(
+        "models/random_forest_model.pkl",
+        "wb"
+    )
+)
+app.py
+Streamlit Dashboard
+import streamlit as st
+import pandas as pd
+import pickle
+import numpy as np
+Load Model
+model = pickle.load(
+    open(
+        "models/random_forest_model.pkl",
+        "rb"
+    )
+)
+Title
+st.title(
+    "Toronto Ferry Demand Forecasting System"
+)
+Upload Data
+uploaded_file = st.file_uploader(
+    "Upload Ferry Dataset",
+    type=["csv"]
+)
+Read Dataset
+if uploaded_file:
+
+    df = pd.read_csv(uploaded_file)
+
+    st.write(df.head())
+Forecast Button
+if st.button("Generate Forecast"):
+Create Features
+    for lag in [1,2,4,8]:
+
+        df[f'lag_{lag}'] = (
+            df['Sales Count']
+            .shift(lag)
+        )
+
+    df["rolling_mean"] = (
+        df["Sales Count"]
+        .rolling(4)
+        .mean()
+    )
+
+    df["rolling_std"] = (
+        df["Sales Count"]
+        .rolling(4)
+        .std()
+    )
+
+    df["Timestamp"] = pd.to_datetime(
+        df["Timestamp"]
+    )
+
+    df["hour"] = (
+        df["Timestamp"]
+        .dt.hour
+    )
+
+    df["dayofweek"] = (
+        df["Timestamp"]
+        .dt.dayofweek
+    )
+
+    df["month"] = (
+        df["Timestamp"]
+        .dt.month
+    )
+
+    df["weekend"] = (
+        df["dayofweek"] >= 5
+    ).astype(int)
+
+    df.dropna(inplace=True)
+Prediction
+    features = [
+
+    "lag_1",
+    "lag_2",
+    "lag_4",
+    "lag_8",
+
+    "rolling_mean",
+    "rolling_std",
+
+    "hour",
+    "dayofweek",
+    "month",
+    "weekend"
+
+    ]
+
+    forecast = model.predict(
+        df[features]
+    )
+
+    df["Forecast"] = forecast
+Forecast Chart
+    st.subheader(
+        "Demand Forecast"
+    )
+
+    chart = df[
+        ["Sales Count","Forecast"]
+    ]
+
+    st.line_chart(chart)
+Congestion Alert
+    threshold = (
+        df["Sales Count"]
+        .quantile(0.90)
+    )
+
+    latest_forecast = forecast[-1]
+
+    if latest_forecast > threshold:
+
+        st.error(
+            "High Demand Expected!"
+        )
+
+    else:
+
+        st.success(
+            "Normal Demand"
+        )
+Forecast Table
+    st.subheader(
+        "Forecast Results"
+    )
+
+    st.dataframe(
+        df[
+            ["Timestamp",
+             "Sales Count",
+             "Forecast"]
+        ]
+    )
+requirements.txt
+streamlit
+pandas
+numpy
+scikit-learn
+matplotlib
+seaborn
+statsmodels
+prophet
+shap
+joblib
+Run Training
+python train_model.py
+Run Dashboard
+streamlit run app.py
+Advanced Features for Internship Project
+
+Add these to make the project stand out:
+
+Multiple Forecast Horizons
+15 Minutes
+30 Minutes
+1 Hour
+2 Hours
+Models
+Linear Regression
+Random Forest
+Gradient Boosting
+XGBoost
+ARIMA
+Prophet
+KPI Dashboard
+Forecast Accuracy
+MAE
+RMSE
+MAPE
+Peak Miss Rate
+Confidence Band Width
+Explainable AI
+SHAP Summary Plot
+Feature Importance
+Live Alerts
+High Demand Alert
+Congestion Alert
+Staff Recommendation
+Extra Ferry Recommendation  
